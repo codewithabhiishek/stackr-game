@@ -1,5 +1,5 @@
-import { sfx } from "./audio";
-import { haptics } from "./haptics";
+import { sfx } from "./audio.ts";
+import { haptics } from "./haptics.ts";
 
 export type Phase = "menu" | "playing" | "paused" | "over";
 
@@ -73,16 +73,16 @@ interface Popup {
   rot: number;
 }
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
-const COS = Math.cos(Math.PI / 6);
-const SIN = 0.5;
-const BLOCK_H = 46;
-const BASE = 240;
-const PERFECT_EPS = 11;
-const BEST_KEY = "stackr.best.v1";
+export const COS = Math.cos(Math.PI / 6);
+export const SIN = 0.5;
+export const BLOCK_H = 46;
+export const BASE = 240;
+export const PERFECT_EPS = 11;
+export const BEST_KEY = "stackr.best.v1";
 
-const COMBO_WORDS: Array<[number, string]> = [
+export const COMBO_WORDS: Array<[number, string]> = [
   [3, "COOKING"],
   [5, "SHEESH"],
   [7, "ON ONE"],
@@ -101,10 +101,10 @@ const SKY: Array<{ top: Rgb; bot: Rgb }> = [
 
 const MOTE_COLORS = ["255,94,91", "255,200,87", "83,216,255", "168,255,62"];
 
-const clamp = (v: number, lo: number, hi: number) =>
+export const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 
-function hslToRgb(h: number, s: number, l: number): Rgb {
+export function hslToRgb(h: number, s: number, l: number): Rgb {
   const sn = s / 100;
   const ln = l / 100;
   const k = (n: number) => (n + h / 30) % 12;
@@ -114,11 +114,11 @@ function hslToRgb(h: number, s: number, l: number): Rgb {
   return [f(0) * 255, f(8) * 255, f(4) * 255];
 }
 
-function rgbOf(c: Rgb, a = 1): string {
+export function rgbOf(c: Rgb, a = 1): string {
   return `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 }
 
-function lerp3(a: Rgb, b: Rgb, t: number): Rgb {
+export function lerp3(a: Rgb, b: Rgb, t: number): Rgb {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
