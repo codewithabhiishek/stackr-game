@@ -1,10 +1,12 @@
 /* Tactile Mobile Haptic Feedback Engine for Stacker */
 
 class HapticEngine {
-  private supported = typeof navigator !== "undefined" && "vibrate" in navigator;
+  private isSupported(): boolean {
+    return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+  }
 
   private trigger(pattern: number | number[]) {
-    if (!this.supported) return;
+    if (!this.isSupported()) return;
     try {
       navigator.vibrate(pattern);
     } catch {
