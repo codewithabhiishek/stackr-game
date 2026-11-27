@@ -937,6 +937,17 @@ export default function App() {
         }
       });
 
+      link.onDisconnect(() => {
+        guestLinkRef.current = null;
+        setRoomMode(false);
+        roomModeRef.current = false;
+        setRoomState(null);
+        roomStateRef.current = null;
+        setConnectionError("Host disconnected from the room.");
+        setMpOpen(true);
+        engineRef.current?.toMenu();
+      });
+
       link.send({ type: "join", name: (name || "Player").slice(0, 15) });
     } catch (err: unknown) {
       setConnectionError(

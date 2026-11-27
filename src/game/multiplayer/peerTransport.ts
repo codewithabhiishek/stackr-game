@@ -110,6 +110,16 @@ export class StackHostBridge {
         conn.on("error", drop);
       });
 
+      this.peer.on("disconnected", () => {
+        if (!this.closed) {
+          try {
+            this.peer?.reconnect();
+          } catch {
+            /* ignore */
+          }
+        }
+      });
+
       this.peer.on("error", (err) => {
         if ((err as { type?: string }).type === "unavailable-id" && !this.closed) {
           try {
@@ -191,16 +201,24 @@ export class StackHostBridge {
 export interface StackGuestLink {
   send: (msg: ClientStackMsg) => void;
   onMessage: (cb: (msg: HostStackMsg) => void) => () => void;
+  onDisconnect: (cb: () => void) => () => void;
   close: () => void;
 }
 
 export function tryStackGuestLink(roomCode: string, timeoutMs = 10000): Promise<StackGuestLink> {
   return new Promise((resolve, reject) => {
-    const targetId = peerIdForRoom(roomCode);
+    const cleanCode = roomCode.trim().toUpperCase();
+    if (cleanCode.length !== 4) {
+      reject(new Error("Please enter a valid 4-letter room code."));
+      return;
+    }
+    const targetId = peerIdForRoom(cleanCode);
     let settled = false;
     let peer: Peer | null = null;
     let conn: DataConnection | null = null;
+    let manuallyClosed = false;
     const listeners = new Set<(msg: HostStackMsg) => void>();
+    const disconnectListeners = new Set<() => void>();
 
     const timer = window.setTimeout(() => {
       if (!settled) {
@@ -229,7 +247,12 @@ export function tryStackGuestLink(roomCode: string, timeoutMs = 10000): Promise<
         listeners.add(cb);
         return () => listeners.delete(cb);
       },
+      onDisconnect: (cb) => {
+        disconnectListeners.add(cb);
+        return () => disconnectListeners.delete(cb);
+      },
       close: () => {
+        manuallyClosed = true;
         clearTimeout(timer);
         try {
           conn?.close();
@@ -274,6 +297,8 @@ export function tryStackGuestLink(roomCode: string, timeoutMs = 10000): Promise<
             settled = true;
             clearTimeout(timer);
             reject(new Error("Host closed the room."));
+          } else if (!manuallyClosed) {
+            disconnectListeners.forEach((cb) => cb());
           }
         });
 
@@ -282,6 +307,8 @@ export function tryStackGuestLink(roomCode: string, timeoutMs = 10000): Promise<
             settled = true;
             clearTimeout(timer);
             reject(err);
+          } else if (!manuallyClosed) {
+            disconnectListeners.forEach((cb) => cb());
           }
         });
       } catch (err) {
@@ -294,7 +321,12 @@ export function tryStackGuestLink(roomCode: string, timeoutMs = 10000): Promise<
       if (!settled) {
         settled = true;
         clearTimeout(timer);
-        reject(err);
+        const type = (err as { type?: string }).type;
+        if (type === "peer-unavailable") {
+          reject(new Error("Room not found. Check the 4-letter code and ensure host is live."));
+        } else {
+          reject(err);
+        }
       }
     });
   });

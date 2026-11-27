@@ -34,7 +34,7 @@ export function RoomLeaderboard({
 
   if (compact) {
     return (
-      <div className="panel w-44 sm:w-56 p-2 sm:p-2.5 pointer-events-auto">
+      <div className="panel w-36 sm:w-52 p-1.5 sm:p-2.5 pointer-events-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-1 mb-1.5">
           <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.2em] text-cyanx uppercase">
             ROOM LIVE
