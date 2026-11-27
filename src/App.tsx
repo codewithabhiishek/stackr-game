@@ -5,6 +5,15 @@ import { StackEngine } from "./game/engine";
 import type { Hud } from "./game/engine";
 import { sfx } from "./game/audio";
 import FeedbackModal from "./components/FeedbackModal";
+import { MultiplayerModal } from "./components/MultiplayerModal";
+import { RoomLeaderboard } from "./components/RoomLeaderboard";
+import {
+  randomRoomCode,
+  StackHostBridge,
+  type StackGuestLink,
+  tryStackGuestLink,
+} from "./game/multiplayer/peerTransport";
+import type { StackPlayer, StackRoomState } from "./game/multiplayer/types";
 
 const INITIAL: Hud = {
   phase: "menu",
@@ -132,6 +141,14 @@ const ShareIcon = ({ className }: { className?: string }) => (
     <line x1="12" y1="2" x2="12" y2="15" />
   </Svg>
 );
+const FriendsIcon = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Svg>
+);
 
 /* ------------------------------ small pieces ------------------------------ */
 
@@ -193,10 +210,12 @@ function Key({ k }: { k: string }) {
 function MenuOverlay({
   best,
   onStart,
+  onOpenMultiplayer,
   onOpenFeedback,
 }: {
   best: number;
   onStart: () => void;
+  onOpenMultiplayer: () => void;
   onOpenFeedback: () => void;
 }) {
   return (
@@ -258,14 +277,25 @@ function MenuOverlay({
           </div>
         </div>
 
-        <GameButton
-          className="mt-6 w-full px-8 py-4 text-2xl"
-          onClick={onStart}
-          label="Start game"
-        >
-          <PlayIcon className="h-6 w-6" />
-          LET&apos;S COOK
-        </GameButton>
+        <div className="mt-6 flex flex-col gap-2.5">
+          <GameButton
+            className="w-full px-8 py-4 text-2xl"
+            onClick={onStart}
+            label="Start game"
+          >
+            <PlayIcon className="h-6 w-6" />
+            LET&apos;S COOK
+          </GameButton>
+          <GameButton
+            variant="btn-cyan"
+            className="w-full px-6 py-3 text-base"
+            onClick={onOpenMultiplayer}
+            label="Play with friends"
+          >
+            <FriendsIcon className="h-5 w-5" />
+            PLAY WITH FRIENDS (ROOMS)
+          </GameButton>
+        </div>
         <p className="mt-3 text-center text-[11px] font-bold tracking-[0.28em] text-white/40">
           {IS_TOUCH ? "OR TAP ANYWHERE" : "OR SMASH SPACE"}
         </p>
@@ -305,11 +335,21 @@ function OverOverlay({
   onRetry,
   onMenu,
   onOpenFeedback,
+  roomState,
+  myId,
+  isHost,
+  onKick,
+  onExitRoom,
 }: {
   hud: Hud;
   onRetry: () => void;
   onMenu: () => void;
   onOpenFeedback: () => void;
+  roomState?: StackRoomState | null;
+  myId?: string;
+  isHost?: boolean;
+  onKick?: (playerId: string) => void;
+  onExitRoom?: () => void;
 }) {
   useEffect(() => {
     if (hud.newBest && hud.score > 0) {
@@ -346,7 +386,7 @@ function OverOverlay({
   return (
     <div
       className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-[rgba(6,4,10,0.55)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
-      onPointerDown={onRetry}
+      onPointerDown={roomState ? undefined : onRetry}
     >
       <div
         className="my-auto w-full max-w-md animate-pop py-4"
@@ -390,24 +430,43 @@ function OverOverlay({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-2.5">
+        {roomState && (
+          <div className="panel mt-3 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold tracking-[0.2em] text-cyanx uppercase">
+                ROOM {roomState.roomCode} · ROUND {roomState.round} LEADERBOARD
+              </span>
+              <span className="text-[10px] font-bold text-amber">
+                {roomState.status === "round_over" ? "ROUND COMPLETE" : "LIVE"}
+              </span>
+            </div>
+            <RoomLeaderboard
+              players={roomState.players}
+              myId={myId || "host"}
+              isHost={isHost}
+              onKick={onKick}
+            />
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-col gap-2.5">
           <GameButton
             className="w-full px-6 py-3.5 text-xl"
             onClick={onRetry}
             label="Play again"
           >
             <RestartIcon className="h-5 w-5" />
-            RUN IT BACK
+            {roomState ? (isHost ? "INSTANT RESPAWN ALL" : "REQUEST REMATCH") : "RUN IT BACK"}
           </GameButton>
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             <GameButton
               variant="btn-ghost"
               className="w-full px-1.5 py-2.5 text-[10px] sm:px-2 sm:text-xs"
-              onClick={onMenu}
-              label="Back to menu"
+              onClick={roomState && onExitRoom ? onExitRoom : onMenu}
+              label={roomState ? "Exit room" : "Back to menu"}
             >
               <HomeIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-              <span>MENU</span>
+              <span>{roomState ? "EXIT ROOM" : "MENU"}</span>
             </GameButton>
             <button
               type="button"
@@ -568,6 +627,36 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
+  // Multiplayer Room State
+  const [mpOpen, setMpOpen] = useState(false);
+  const [initialRoomCode, setInitialRoomCode] = useState("");
+  const [roomMode, setRoomMode] = useState(false);
+  const [roomState, setRoomState] = useState<StackRoomState | null>(null);
+  const [myPlayerId, setMyPlayerId] = useState("host");
+  const [isHost, setIsHost] = useState(true);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+
+  const hostBridgeRef = useRef<StackHostBridge | null>(null);
+  const guestLinkRef = useRef<StackGuestLink | null>(null);
+  const roomStateRef = useRef<StackRoomState | null>(null);
+  const roomModeRef = useRef(false);
+  const isHostRef = useRef(true);
+  const myPlayerIdRef = useRef("host");
+  roomModeRef.current = roomMode;
+  isHostRef.current = isHost;
+  myPlayerIdRef.current = myPlayerId;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const room = params.get("room");
+    if (room && room.trim().length >= 4) {
+      setInitialRoomCode(room.trim().toUpperCase().slice(0, 4));
+      setMpOpen(true);
+    }
+  }, []);
+
   useEffect(() => {
     try {
       if (localStorage.getItem("stackr.muted") === "1") {
@@ -648,6 +737,304 @@ export default function App() {
     sfx.ui();
     engineRef.current?.toMenu();
   }, []);
+
+  const updateRoomAndBroadcast = useCallback((updater: (prev: StackRoomState) => StackRoomState) => {
+    const prev = roomStateRef.current;
+    if (!prev) return;
+    const next = updater(prev);
+    roomStateRef.current = next;
+    setRoomState(next);
+    hostBridgeRef.current?.broadcast({ type: "state_sync", state: next });
+  }, []);
+
+  const handleStartRoomMatch = useCallback(() => {
+    if (!isHostRef.current || !roomStateRef.current) return;
+    const nextRound =
+      roomStateRef.current.status === "round_over"
+        ? roomStateRef.current.round + 1
+        : roomStateRef.current.round;
+    const nextState: StackRoomState = {
+      ...roomStateRef.current,
+      status: "playing",
+      round: nextRound,
+      winnerId: null,
+      players: roomStateRef.current.players.map((p) => ({
+        ...p,
+        score: 0,
+        blocks: 0,
+        combo: 0,
+        maxCombo: 0,
+        perfects: 0,
+        alive: true,
+      })),
+    };
+    roomStateRef.current = nextState;
+    setRoomState(nextState);
+    setRoomMode(true);
+    roomModeRef.current = true;
+    setMpOpen(false);
+    hostBridgeRef.current?.broadcast({ type: "start_round", round: nextRound });
+    hostBridgeRef.current?.broadcast({ type: "state_sync", state: nextState });
+    sfx.unlock();
+    sfx.ui();
+    engineRef.current?.startGame();
+  }, []);
+
+  const handleHostRoom = useCallback(
+    (name: string) => {
+      hostBridgeRef.current?.close();
+      guestLinkRef.current?.close();
+      guestLinkRef.current = null;
+
+      const code = randomRoomCode();
+      const hostPlayer: StackPlayer = {
+        id: "host",
+        name: (name || "StackKing").slice(0, 15),
+        score: 0,
+        blocks: 0,
+        combo: 0,
+        maxCombo: 0,
+        perfects: 0,
+        alive: true,
+        wins: 0,
+        connected: true,
+        isHost: true,
+      };
+      const initial: StackRoomState = {
+        roomCode: code,
+        status: "lobby",
+        round: 1,
+        countdown: 0,
+        winnerId: null,
+        players: [hostPlayer],
+      };
+      roomStateRef.current = initial;
+      setRoomState(initial);
+      setIsHost(true);
+      isHostRef.current = true;
+      setMyPlayerId("host");
+      myPlayerIdRef.current = "host";
+      setConnectionError(null);
+
+      hostBridgeRef.current = new StackHostBridge(code, {
+        onGuestJoin: (playerId, guestName) => {
+          updateRoomAndBroadcast((prev) => {
+            const exists = prev.players.some((p) => p.id === playerId);
+            const guest: StackPlayer = {
+              id: playerId,
+              name: (guestName || "Player").slice(0, 15),
+              score: 0,
+              blocks: 0,
+              combo: 0,
+              maxCombo: 0,
+              perfects: 0,
+              alive: prev.status === "lobby",
+              wins: 0,
+              connected: true,
+              isHost: false,
+            };
+            const players = exists
+              ? prev.players.map((p) => (p.id === playerId ? { ...p, ...guest } : p))
+              : [...prev.players, guest];
+            const next = { ...prev, players };
+            hostBridgeRef.current?.sendTo(playerId, {
+              type: "welcome",
+              playerId,
+              state: next,
+            });
+            return next;
+          });
+        },
+        onGuestProgress: (playerId, payload) => {
+          updateRoomAndBroadcast((prev) => {
+            const players = prev.players.map((p) =>
+              p.id === playerId
+                ? {
+                    ...p,
+                    score: payload.score,
+                    blocks: payload.blocks,
+                    combo: payload.combo,
+                    maxCombo: payload.maxCombo,
+                    perfects: payload.perfects,
+                    alive: payload.alive,
+                  }
+                : p
+            );
+            const allDone =
+              prev.status === "playing" &&
+              players.length > 0 &&
+              players.every((p) => !p.alive || !p.connected);
+            if (!allDone) return { ...prev, players };
+
+            const top = [...players].sort(
+              (a, b) => b.score - a.score || b.blocks - a.blocks
+            )[0];
+            return {
+              ...prev,
+              status: "round_over",
+              winnerId: top?.id ?? null,
+              players: players.map((p) =>
+                top && p.id === top.id ? { ...p, wins: p.wins + 1 } : p
+              ),
+            };
+          });
+        },
+        onGuestLeave: (playerId) => {
+          updateRoomAndBroadcast((prev) => ({
+            ...prev,
+            players: prev.players.filter((p) => p.id !== playerId),
+          }));
+        },
+        onGuestRematch: () => {
+          handleStartRoomMatch();
+        },
+      });
+    },
+    [handleStartRoomMatch, updateRoomAndBroadcast]
+  );
+
+  const handleJoinRoom = useCallback(async (code: string, name: string) => {
+    setIsConnecting(true);
+    setConnectionError(null);
+    try {
+      hostBridgeRef.current?.close();
+      hostBridgeRef.current = null;
+      guestLinkRef.current?.close();
+
+      const link = await tryStackGuestLink(code);
+      guestLinkRef.current = link;
+      setIsHost(false);
+      isHostRef.current = false;
+
+      link.onMessage((msg) => {
+        if (msg.type === "welcome") {
+          setMyPlayerId(msg.playerId);
+          myPlayerIdRef.current = msg.playerId;
+          roomStateRef.current = msg.state;
+          setRoomState(msg.state);
+          setRoomMode(true);
+          roomModeRef.current = true;
+        } else if (msg.type === "state_sync") {
+          roomStateRef.current = msg.state;
+          setRoomState(msg.state);
+        } else if (msg.type === "start_round") {
+          setMpOpen(false);
+          setRoomMode(true);
+          roomModeRef.current = true;
+          sfx.unlock();
+          sfx.ui();
+          engineRef.current?.startGame();
+        } else if (msg.type === "kicked") {
+          link.close();
+          guestLinkRef.current = null;
+          setRoomMode(false);
+          roomModeRef.current = false;
+          setRoomState(null);
+          roomStateRef.current = null;
+          setConnectionError("You were removed from the room.");
+          setMpOpen(true);
+          engineRef.current?.toMenu();
+        }
+      });
+
+      link.send({ type: "join", name: (name || "Player").slice(0, 15) });
+    } catch (err: unknown) {
+      setConnectionError(
+        err instanceof Error ? err.message : "Failed to connect to room."
+      );
+    } finally {
+      setIsConnecting(false);
+    }
+  }, []);
+
+  const handleExitRoom = useCallback(() => {
+    hostBridgeRef.current?.close();
+    hostBridgeRef.current = null;
+    if (guestLinkRef.current) {
+      guestLinkRef.current.send({ type: "leave" });
+      guestLinkRef.current.close();
+      guestLinkRef.current = null;
+    }
+    setRoomMode(false);
+    roomModeRef.current = false;
+    setRoomState(null);
+    roomStateRef.current = null;
+    setIsHost(true);
+    isHostRef.current = true;
+    toMenu();
+  }, [toMenu]);
+
+  const handleRoomRetry = useCallback(() => {
+    if (!roomModeRef.current) {
+      start();
+      return;
+    }
+    if (isHostRef.current) {
+      handleStartRoomMatch();
+    } else {
+      guestLinkRef.current?.send({ type: "rematch" });
+    }
+  }, [handleStartRoomMatch, start]);
+
+  // Sync local StackEngine HUD progress to the room leaderboard in real time
+  useEffect(() => {
+    if (!roomMode || hud.phase === "menu") return;
+    const alive = hud.phase !== "over";
+    if (isHostRef.current) {
+      updateRoomAndBroadcast((prev) => {
+        if (prev.status === "lobby") return prev;
+        const players = prev.players.map((p) =>
+          p.id === "host"
+            ? {
+                ...p,
+                score: hud.score,
+                blocks: hud.blocks,
+                combo: hud.combo,
+                maxCombo: hud.maxCombo,
+                perfects: hud.perfects,
+                alive,
+              }
+            : p
+        );
+        const allDone =
+          prev.status === "playing" &&
+          players.length > 0 &&
+          players.every((p) => !p.alive || !p.connected);
+        if (!allDone) return { ...prev, players };
+
+        const top = [...players].sort(
+          (a, b) => b.score - a.score || b.blocks - a.blocks
+        )[0];
+        return {
+          ...prev,
+          status: "round_over",
+          winnerId: top?.id ?? null,
+          players: players.map((p) =>
+            top && p.id === top.id ? { ...p, wins: p.wins + 1 } : p
+          ),
+        };
+      });
+    } else {
+      guestLinkRef.current?.send({
+        type: "progress",
+        score: hud.score,
+        blocks: hud.blocks,
+        combo: hud.combo,
+        maxCombo: hud.maxCombo,
+        perfects: hud.perfects,
+        alive,
+      });
+    }
+  }, [
+    roomMode,
+    hud.phase,
+    hud.score,
+    hud.blocks,
+    hud.combo,
+    hud.maxCombo,
+    hud.perfects,
+    updateRoomAndBroadcast,
+  ]);
   const togglePause = useCallback(() => {
     sfx.ui();
     engineRef.current?.togglePause();
@@ -679,31 +1066,40 @@ export default function App() {
       {inGame && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 px-2 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:gap-3 sm:p-5 sm:pt-5">
-            <div
-              className={`panel relative px-3 py-2 sm:px-5 sm:py-3 ${
-                hud.clutch ? "animate-clutch" : ""
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={`inline-block h-2 w-2 sm:h-2.5 sm:w-2.5 ${
-                    hud.clutch ? "bg-coral" : "bg-lime"
-                  }`}
-                />
-                <span className="text-[10px] font-bold tracking-[0.24em] text-cyanx sm:text-[11px]">
-                  SCORE
-                </span>
-                <span className="ml-auto border border-cyanx/40 bg-cyanx/10 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-cyanx">
-                  B{hud.batch}
-                </span>
-              </div>
-              <div className="font-display text-3xl leading-none tabular-nums sm:text-4xl lg:text-5xl">
-                {hud.score}
-              </div>
-              {hud.clutch && (
-                <div className="absolute -right-3 -top-3 rotate-6 border-2 border-ink bg-coral px-2 py-0.5 font-display text-[10px] text-[#1c0506]">
-                  CLUTCH
+            <div className="flex flex-col items-start gap-2">
+              <div
+                className={`panel relative px-3 py-2 sm:px-5 sm:py-3 ${
+                  hud.clutch ? "animate-clutch" : ""
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-block h-2 w-2 sm:h-2.5 sm:w-2.5 ${
+                      hud.clutch ? "bg-coral" : "bg-lime"
+                    }`}
+                  />
+                  <span className="text-[10px] font-bold tracking-[0.24em] text-cyanx sm:text-[11px]">
+                    SCORE
+                  </span>
+                  <span className="ml-auto border border-cyanx/40 bg-cyanx/10 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-cyanx">
+                    B{hud.batch}
+                  </span>
                 </div>
+                <div className="font-display text-3xl leading-none tabular-nums sm:text-4xl lg:text-5xl">
+                  {hud.score}
+                </div>
+                {hud.clutch && (
+                  <div className="absolute -right-3 -top-3 rotate-6 border-2 border-ink bg-coral px-2 py-0.5 font-display text-[10px] text-[#1c0506]">
+                    CLUTCH
+                  </div>
+                )}
+              </div>
+              {roomMode && roomState && hud.phase === "playing" && (
+                <RoomLeaderboard
+                  players={roomState.players}
+                  myId={myPlayerId}
+                  compact
+                />
               )}
             </div>
 
@@ -853,15 +1249,21 @@ export default function App() {
         <MenuOverlay
           best={hud.best}
           onStart={start}
+          onOpenMultiplayer={() => setMpOpen(true)}
           onOpenFeedback={() => setFeedbackOpen(true)}
         />
       )}
       {hud.phase === "over" && (
         <OverOverlay
           hud={hud}
-          onRetry={start}
+          onRetry={handleRoomRetry}
           onMenu={toMenu}
           onOpenFeedback={() => setFeedbackOpen(true)}
+          roomState={roomMode ? roomState : null}
+          myId={myPlayerId}
+          isHost={isHost}
+          onKick={(pid) => hostBridgeRef.current?.kick(pid)}
+          onExitRoom={handleExitRoom}
         />
       )}
       {hud.phase === "paused" && (
@@ -904,6 +1306,22 @@ export default function App() {
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         stats={{ score: hud.score, best: hud.best, blocks: hud.blocks }}
+      />
+
+      <MultiplayerModal
+        isOpen={mpOpen}
+        onClose={() => setMpOpen(false)}
+        onHostRoom={handleHostRoom}
+        onJoinRoom={handleJoinRoom}
+        onStartMatch={handleStartRoomMatch}
+        onKickPlayer={(pid) => hostBridgeRef.current?.kick(pid)}
+        initialRoomCode={initialRoomCode}
+        hostRoomCode={roomState?.roomCode ?? null}
+        players={roomState?.players ?? []}
+        myId={myPlayerId}
+        isHost={isHost}
+        isConnecting={isConnecting}
+        connectionError={connectionError}
       />
     </div>
   );
