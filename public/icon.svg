@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="108" fill="#05080f"/>
+  <rect x="28" y="28" width="456" height="456" rx="84" fill="#0a1320" stroke="#1e293b" stroke-width="8"/>
+  <!-- Bottom Coral Block -->
+  <rect x="96" y="318" width="320" height="84" rx="14" fill="#ff5e5b" stroke="#05080f" stroke-width="8"/>
+  <rect x="108" y="328" width="296" height="16" rx="6" fill="#ff8a87" opacity="0.55"/>
+  <!-- Middle Amber Block -->
+  <rect x="136" y="216" width="240" height="84" rx="14" fill="#ffc857" stroke="#05080f" stroke-width="8"/>
+  <rect x="148" y="226" width="216" height="16" rx="6" fill="#ffe19c" opacity="0.6"/>
+  <!-- Top Cyan Block -->
+  <rect x="176" y="114" width="160" height="84" rx="14" fill="#53d8ff" stroke="#05080f" stroke-width="8"/>
+  <rect x="188" y="124" width="136" height="16" rx="6" fill="#a6ebff" opacity="0.65"/>
+</svg>
