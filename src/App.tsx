@@ -173,11 +173,11 @@ function Stat({
   color: string;
 }) {
   return (
-    <div className="border-2 border-ink bg-[#0a1320] px-3 py-2">
-      <div className="text-[10px] font-bold tracking-[0.2em] text-white/45">
+    <div className="border-2 border-ink bg-[#0a1320] px-2 py-1.5 sm:px-3 sm:py-2 min-w-0">
+      <div className="text-[9px] sm:text-[10px] font-bold tracking-[0.16em] sm:tracking-[0.2em] text-white/45 truncate">
         {label}
       </div>
-      <div className={`font-display text-2xl leading-tight tabular-nums ${color}`}>
+      <div className={`font-display text-xl sm:text-2xl leading-tight tabular-nums truncate ${color}`}>
         {value}
       </div>
     </div>
@@ -201,7 +201,7 @@ function MenuOverlay({
 }) {
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-[rgba(4,8,16,0.52)] p-4"
+      className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-[rgba(4,8,16,0.52)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       onPointerDown={onStart}
     >
       <div
@@ -345,7 +345,7 @@ function OverOverlay({
 
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-[rgba(6,4,10,0.55)] p-4"
+      className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-[rgba(6,4,10,0.55)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       onPointerDown={onRetry}
     >
       <div
@@ -380,7 +380,7 @@ function OverOverlay({
               </div>
             )}
           </div>
-          <div className="mt-5 grid grid-cols-3 gap-2.5">
+          <div className="mt-4 sm:mt-5 grid grid-cols-3 gap-1.5 sm:gap-2.5">
             <Stat label="BEST" value={hud.best} color="text-cyanx" />
             <Stat label="MAX HEAT" value={`×${hud.maxCombo}`} color="text-lime" />
             <Stat label="HEIGHT" value={hud.blocks} color="text-coral" />
@@ -399,15 +399,15 @@ function OverOverlay({
             <RestartIcon className="h-5 w-5" />
             RUN IT BACK
           </GameButton>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             <GameButton
               variant="btn-ghost"
-              className="w-full px-2 py-2.5 text-xs"
+              className="w-full px-1.5 py-2.5 text-[10px] sm:px-2 sm:text-xs"
               onClick={onMenu}
               label="Back to menu"
             >
-              <HomeIcon className="h-4 w-4" />
-              MENU
+              <HomeIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+              <span>MENU</span>
             </GameButton>
             <button
               type="button"
@@ -415,10 +415,10 @@ function OverOverlay({
                 e.stopPropagation();
                 handleShare();
               }}
-              className="btn btn-cyan w-full px-2 py-2.5 text-[11px] font-bold tracking-wider sm:text-xs"
+              className="btn btn-cyan w-full px-1.5 py-2.5 text-[10px] font-bold tracking-wider sm:px-2 sm:text-xs"
             >
-              <ShareIcon className="h-3.5 w-3.5" />
-              {copiedShare ? "COPIED!" : "SHARE"}
+              <ShareIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>{copiedShare ? "COPIED!" : "SHARE"}</span>
             </button>
             <button
               type="button"
@@ -426,9 +426,9 @@ function OverOverlay({
                 e.stopPropagation();
                 onOpenFeedback();
               }}
-              className="btn btn-amber flex w-full items-center justify-center gap-1.5 px-2 py-2.5 text-[11px] font-bold tracking-wider sm:text-xs"
+              className="btn btn-amber flex w-full items-center justify-center gap-1 px-1.5 py-2.5 text-[10px] font-bold tracking-wider sm:gap-1.5 sm:px-2 sm:text-xs"
             >
-              <FeedbackIcon className="h-3.5 w-3.5" />
+              <FeedbackIcon className="h-3.5 w-3.5 shrink-0" />
               <span>FEEDBACK</span>
             </button>
           </div>
@@ -623,6 +623,15 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      ) {
+        return;
+      }
       if (e.code === "KeyM") toggleMute();
       if (e.code === "KeyF") toggleFullscreen();
     };
