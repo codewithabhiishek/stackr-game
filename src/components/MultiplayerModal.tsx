@@ -48,6 +48,16 @@ export function MultiplayerModal({
   );
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [qrZoomed, setQrZoomed] = useState(false);
+
+  useEffect(() => {
+    if (!qrZoomed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQrZoomed(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [qrZoomed]);
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -212,8 +222,13 @@ export function MultiplayerModal({
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center justify-center p-2.5 border-2 border-ink bg-[#050b14]">
-                  <div className="p-2 bg-white border-2 border-ink">
+                <button
+                  type="button"
+                  onClick={() => setQrZoomed(true)}
+                  className="flex flex-col items-center justify-center p-2.5 border-2 border-ink bg-[#050b14] hover:border-cyanx transition-colors cursor-pointer group"
+                  title="Tap to enlarge QR code"
+                >
+                  <div className="p-2 bg-white border-2 border-ink group-hover:scale-[1.03] transition-transform">
                     <QRCodeSVG
                       value={inviteUrl || "https://stackr-game.vercel.app"}
                       size={96}
@@ -221,10 +236,10 @@ export function MultiplayerModal({
                       includeMargin={false}
                     />
                   </div>
-                  <div className="mt-2 text-[10px] font-bold text-white/75">
-                    Scan to join instantly
+                  <div className="mt-2 text-[10px] font-bold text-white/80 group-hover:text-cyanx transition-colors">
+                    Tap QR to enlarge
                   </div>
-                </div>
+                </button>
               </div>
 
               {/* Players in Lobby */}
@@ -328,6 +343,54 @@ export function MultiplayerModal({
           )}
         </div>
       </div>
+
+      {qrZoomed && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+          onClick={() => setQrZoomed(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Room QR Code"
+        >
+          <div
+            className="relative w-full max-w-sm border-[3px] border-ink bg-[#0d1829] shadow-[8px_8px_0_#03060c] p-5 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setQrZoomed(false)}
+              className="absolute top-3 right-3 w-8 h-8 border-2 border-ink bg-[#122036] text-white/75 hover:text-coral hover:border-coral font-bold flex items-center justify-center cursor-pointer"
+              aria-label="Close QR"
+            >
+              ✕
+            </button>
+            <div className="text-[10px] font-bold tracking-[0.22em] text-cyanx uppercase">
+              SCAN TO JOIN
+            </div>
+            <div className="mt-1 font-display text-3xl tracking-[0.28em] text-amber">
+              {hostRoomCode || "...."}
+            </div>
+            <p className="mt-1 text-[11px] text-white/60">
+              Point your friend&apos;s camera here to join
+            </p>
+            <div className="mt-4 inline-block p-3.5 bg-white border-[3px] border-ink">
+              <QRCodeSVG
+                value={inviteUrl || "https://stackr-game.vercel.app"}
+                size={232}
+                level="M"
+                includeMargin={false}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={copyLink}
+              className="btn btn-amber w-full py-2.5 text-xs mt-4"
+            >
+              {copiedLink ? "✓ INVITE LINK COPIED" : "COPY INVITE LINK"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
