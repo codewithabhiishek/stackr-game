@@ -14,6 +14,7 @@ const INITIAL: Hud = {
   maxCombo: 0,
   perfects: 0,
   blocks: 0,
+  batch: 1,
   newBest: false,
   clutch: false,
 };
@@ -682,6 +683,9 @@ export default function App() {
                 />
                 <span className="text-[10px] font-bold tracking-[0.24em] text-cyanx sm:text-[11px]">
                   SCORE
+                </span>
+                <span className="ml-auto border border-cyanx/40 bg-cyanx/10 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-cyanx">
+                  B{hud.batch}
                 </span>
               </div>
               <div className="font-display text-3xl leading-none tabular-nums sm:text-4xl lg:text-5xl">

@@ -5,6 +5,9 @@ import {
   hslToRgb,
   rgbOf,
   lerp3,
+  batchForBlocks,
+  speedForBlocks,
+  perfectToleranceForBlocks,
   COMBO_WORDS,
   PERFECT_EPS,
   BASE,
@@ -75,4 +78,20 @@ test("engine configuration constants & combo words", () => {
     );
     assert.ok(COMBO_WORDS[i][1].length > 0, "combo word is non-empty");
   }
+});
+
+test("batch difficulty escalation increases speed and tightens precision per 10-block batch", () => {
+  assert.equal(batchForBlocks(0), 1);
+  assert.equal(batchForBlocks(9), 1);
+  assert.equal(batchForBlocks(10), 2);
+  assert.equal(batchForBlocks(25), 3);
+
+  assert.ok(speedForBlocks(10) > speedForBlocks(9), "crossing into batch 2 steps up speed");
+  assert.ok(speedForBlocks(20) > speedForBlocks(10), "batch 3 is faster than batch 2");
+  assert.equal(speedForBlocks(200), 8.6, "speed caps cleanly at 8.6");
+
+  assert.equal(perfectToleranceForBlocks(0), PERFECT_EPS);
+  assert.equal(perfectToleranceForBlocks(10), PERFECT_EPS - 1);
+  assert.equal(perfectToleranceForBlocks(20), PERFECT_EPS - 2);
+  assert.equal(perfectToleranceForBlocks(100), 6, "perfect tolerance floors at 6px");
 });

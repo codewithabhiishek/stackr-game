@@ -11,6 +11,7 @@ export interface Hud {
   maxCombo: number;
   perfects: number;
   blocks: number;
+  batch: number;
   newBest: boolean;
   clutch: boolean;
 }
@@ -103,6 +104,21 @@ const MOTE_COLORS = ["255,94,91", "255,200,87", "83,216,255", "168,255,62"];
 
 export const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
+
+export function batchForBlocks(blocks: number): number {
+  return Math.floor(Math.max(0, blocks) / 10) + 1;
+}
+
+export function speedForBlocks(blocks: number): number {
+  const b = Math.max(0, blocks);
+  const batchBoost = Math.floor(b / 10) * 0.3;
+  return Math.min(8.6, 2.4 + b * 0.12 + batchBoost);
+}
+
+export function perfectToleranceForBlocks(blocks: number): number {
+  const batchIndex = Math.floor(Math.max(0, blocks) / 10);
+  return Math.max(6, PERFECT_EPS - batchIndex);
+}
 
 export function hslToRgb(h: number, s: number, l: number): Rgb {
   const sn = s / 100;
@@ -375,7 +391,7 @@ export class StackEngine {
   }
 
   private speed() {
-    return Math.min(7.0, 2.4 + this.peakBlocks * 0.12);
+    return speedForBlocks(this.peakBlocks);
   }
 
   private ampFor(a: Active) {
@@ -398,6 +414,7 @@ export class StackEngine {
       maxCombo: this.maxCombo,
       perfects: this.perfects,
       blocks: this.peakBlocks,
+      batch: batchForBlocks(this.peakBlocks),
       newBest: this.newBest,
       clutch,
     });
@@ -538,8 +555,9 @@ export class StackEngine {
     }
 
     const y = this.blocks.length * BLOCK_H;
-    const dynEps = Math.max(PERFECT_EPS, this.speed() * 2.2);
+    const dynEps = perfectToleranceForBlocks(this.peakBlocks);
     const perfect = auto || Math.abs(delta) <= dynEps;
+    const growth = batchForBlocks(this.peakBlocks) >= 3 ? 6 : 10;
     let nw = a.w;
     let nd = a.d;
     let nx = a.x;
@@ -548,8 +566,8 @@ export class StackEngine {
     if (perfect) {
       if (axis === "x") nx = top.x;
       else nz = top.z;
-      nw = Math.min(BASE, a.w + 10);
-      nd = Math.min(BASE, a.d + 10);
+      nw = Math.min(BASE, a.w + growth);
+      nd = Math.min(BASE, a.d + growth);
       if (!auto) {
         this.combo += 1;
         this.perfects += 1;
@@ -634,8 +652,9 @@ export class StackEngine {
     }
 
     if (!auto && placed > 0 && placed % 10 === 0) {
-      // ALTITUDE BONUS = +30 for every 10 blocks of height
-      const bonus = 30;
+      // Escalating batch bonus & speed tier every 10 blocks
+      const nextBatch = batchForBlocks(placed);
+      const bonus = 30 + (nextBatch - 2) * 10;
       this.score += bonus;
       if (this.score > this.best) {
         this.best = this.score;
@@ -647,8 +666,8 @@ export class StackEngine {
         }
       }
       this.popups.push({
-        x: 0, z: 0, y: 0, text: `ALT ${placed}  +${bonus}`, life: 0, max: 1.1,
-        size: 30, color: "#53d8ff", center: true, rot: -0.04,
+        x: 0, z: 0, y: 0, text: `BATCH ${nextBatch} · FASTER! +${bonus}`, life: 0, max: 1.2,
+        size: 28, color: "#53d8ff", center: true, rot: -0.04,
       });
       sfx.milestone();
       haptics.milestone();
