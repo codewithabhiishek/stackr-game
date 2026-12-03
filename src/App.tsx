@@ -679,6 +679,10 @@ export default function App() {
     return () => {
       engine.destroy();
       engineRef.current = null;
+      hostBridgeRef.current?.close();
+      hostBridgeRef.current = null;
+      guestLinkRef.current?.close();
+      guestLinkRef.current = null;
     };
   }, []);
 
@@ -1280,8 +1284,8 @@ export default function App() {
       {hud.phase === "paused" && (
         <PauseOverlay
           onResume={togglePause}
-          onRestart={start}
-          onMenu={toMenu}
+          onRestart={roomMode ? handleRoomRetry : start}
+          onMenu={roomMode ? handleExitRoom : toMenu}
           onOpenFeedback={() => setFeedbackOpen(true)}
         />
       )}
@@ -1321,11 +1325,25 @@ export default function App() {
 
       <MultiplayerModal
         isOpen={mpOpen}
-        onClose={() => setMpOpen(false)}
+        onClose={() => {
+          setMpOpen(false);
+          if (!roomModeRef.current) {
+            hostBridgeRef.current?.close();
+            hostBridgeRef.current = null;
+            guestLinkRef.current?.close();
+            guestLinkRef.current = null;
+            setRoomState(null);
+            roomStateRef.current = null;
+          }
+        }}
         onHostRoom={handleHostRoom}
         onJoinRoom={handleJoinRoom}
         onStartMatch={handleStartRoomMatch}
         onKickPlayer={(pid) => hostBridgeRef.current?.kick(pid)}
+        onLeaveRoom={() => {
+          setMpOpen(false);
+          handleExitRoom();
+        }}
         initialRoomCode={initialRoomCode}
         hostRoomCode={roomState?.roomCode ?? null}
         players={roomState?.players ?? []}

@@ -78,7 +78,7 @@ export class StackHostBridge {
           conn.close();
           return;
         }
-        const playerId = `p-${conn.peer.slice(-6)}`;
+        const playerId = `p-${conn.peer}`;
         this.conns.set(playerId, conn);
 
         conn.on("data", (raw) => {

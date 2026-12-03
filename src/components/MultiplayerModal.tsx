@@ -9,6 +9,7 @@ interface MultiplayerModalProps {
   onJoinRoom: (code: string, name: string) => void;
   onStartMatch: () => void;
   onKickPlayer?: (playerId: string) => void;
+  onLeaveRoom?: () => void;
   initialRoomCode?: string;
   hostRoomCode?: string | null;
   players: StackPlayer[];
@@ -25,6 +26,7 @@ export function MultiplayerModal({
   onJoinRoom,
   onStartMatch,
   onKickPlayer,
+  onLeaveRoom,
   initialRoomCode = "",
   hostRoomCode,
   players,
@@ -305,40 +307,94 @@ export function MultiplayerModal({
 
           {tab === "join" && (
             <div className="flex flex-col gap-3.5">
-              <div className="p-4 border-2 border-ink bg-[#08111e] text-center">
-                <div className="font-display text-sm text-cyanx tracking-wider">
-                  ENTER 4-LETTER ROOM CODE
-                </div>
-                <p className="text-[11px] text-white/60 mt-1">
-                  Get the code or invite link from the room host
-                </p>
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={inputCode}
-                  onChange={(e) => setInputCode(e.target.value.toUpperCase().slice(0, 4))}
-                  placeholder="ABCD"
-                  className="mt-3 w-full max-w-xs py-3 px-4 border-2 border-ink bg-[#040a12] text-center font-display text-3xl text-amber tracking-[0.35em] focus:outline-none focus:border-cyanx"
-                />
-                {connectionError && (
-                  <div className="mt-3 p-2 border border-coral bg-coral/15 text-coral text-xs font-bold">
-                    {connectionError}
+              {!isHost && hostRoomCode && players.length > 0 ? (
+                <div className="p-4 border-2 border-ink bg-[#08111e] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold tracking-[0.2em] text-lime uppercase">
+                        CONNECTED TO ROOM
+                      </div>
+                      <div className="font-display text-2xl text-amber tracking-[0.25em] mt-0.5">
+                        {hostRoomCode}
+                      </div>
+                    </div>
+                    <span className="px-2 py-1 text-[10px] font-bold bg-lime/15 border border-lime/40 text-lime">
+                      WAITING FOR HOST
+                    </span>
                   </div>
-                )}
-              </div>
 
-              <button
-                type="button"
-                onClick={() => onJoinRoom(inputCode, playerName)}
-                disabled={inputCode.length !== 4 || isConnecting}
-                className={`btn w-full py-3 font-display text-base tracking-wider ${
-                  inputCode.length === 4 && !isConnecting
-                    ? "btn-cyan"
-                    : "bg-[#121e33] text-white/40 border-ink cursor-not-allowed"
-                }`}
-              >
-                {isConnecting ? "CONNECTING..." : "JOIN ROOM"}
-              </button>
+                  <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+                    {players.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between px-2.5 py-1.5 border border-white/15 bg-[#040a12]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2 h-2 bg-lime shrink-0" />
+                          <span className="font-bold text-white truncate">{p.name}</span>
+                          {p.isHost && (
+                            <span className="text-[9px] font-bold text-amber border border-amber/40 px-1">
+                              HOST
+                            </span>
+                          )}
+                          {p.id === myId && (
+                            <span className="text-[9px] font-bold text-cyanx border border-cyanx/40 px-1">
+                              YOU
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {onLeaveRoom && (
+                    <button
+                      type="button"
+                      onClick={onLeaveRoom}
+                      className="btn w-full py-2 text-xs border-2 border-coral/60 bg-coral/15 text-coral hover:bg-coral hover:text-[#1c0506] cursor-pointer"
+                    >
+                      LEAVE ROOM
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="p-4 border-2 border-ink bg-[#08111e] text-center">
+                    <div className="font-display text-sm text-cyanx tracking-wider">
+                      ENTER 4-LETTER ROOM CODE
+                    </div>
+                    <p className="text-[11px] text-white/60 mt-1">
+                      Get the code or invite link from the room host
+                    </p>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={inputCode}
+                      onChange={(e) => setInputCode(e.target.value.toUpperCase().slice(0, 4))}
+                      placeholder="ABCD"
+                      className="mt-3 w-full max-w-xs py-3 px-4 border-2 border-ink bg-[#040a12] text-center font-display text-3xl text-amber tracking-[0.35em] focus:outline-none focus:border-cyanx"
+                    />
+                    {connectionError && (
+                      <div className="mt-3 p-2 border border-coral bg-coral/15 text-coral text-xs font-bold">
+                        {connectionError}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onJoinRoom(inputCode, playerName)}
+                    disabled={inputCode.length !== 4 || isConnecting}
+                    className={`btn w-full py-3 font-display text-base tracking-wider ${
+                      inputCode.length === 4 && !isConnecting
+                        ? "btn-cyan"
+                        : "bg-[#121e33] text-white/40 border-ink cursor-not-allowed"
+                    }`}
+                  >
+                    {isConnecting ? "CONNECTING..." : "JOIN ROOM"}
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
